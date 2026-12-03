@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tavern Key · Hầm ngục Gnome</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--card:#181f2d;--line:#34425b;--ink:#f0efff;--dim:#b9c4da;--gold:#f1cd82;--green:#acdfbc}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 24% 6%,#242941,var(--bg) 62%);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:64rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{margin-bottom:1.3rem}h1,h2,p{margin:0}h1{font:700 clamp(2.4rem,8vw,4rem)/1.1 Georgia,serif}.eyebrow{font-weight:750;color:var(--gold);letter-spacing:.12em}.subtitle{color:var(--dim);margin-top:.5rem}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(15rem,.72fr);gap:1.3rem;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);padding:clamp(.7rem,2vw,1.25rem);border-radius:1rem}.board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cell{aspect-ratio:1;display:grid;place-items:center;background:#26334a;border-radius:.42rem;font-size:clamp(1rem,5vw,2rem);border:1px solid #334059}.wall{background:#141b2a;border-color:#202b40}.actor{background:#436779}.goal{background:#59473b}.key{background:#4c452f}.controls{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.9rem}
+button{background:#26344b;border:1px solid #536788;color:var(--ink);min-height:2.8rem;padding:.48rem .7rem;border-radius:.5rem;font:600 1rem system-ui;cursor:pointer}button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button:disabled{opacity:.55;cursor:default}.muted{color:var(--dim)}#status{min-height:3em;margin:.6rem 0;color:var(--green)}.route{font:1rem ui-monospace,monospace;color:var(--gold);min-height:2rem;overflow-wrap:anywhere}hr{border:0;border-top:1px solid var(--line);margin:1rem 0}small{display:block;margin-top:.8rem;color:var(--dim);font-size:.9rem}
+@media(max-width:660px){.layout{grid-template-columns:1fr}}
+</style>
+<main><header><p class="eyebrow">GNOME TAVERN / DEMO NGOẠI TUYẾN</p><h1>Tavern Key</h1><p class="subtitle">Xuống hầm, lấy chìa khóa và tìm lối thoát.</p></header>
+<div class="layout"><section class="panel"><div id="board" class="board" aria-label="Bản đồ hầm ngục"></div>
+<div class="controls" aria-label="Điều khiển"><button data-move="L" aria-label="Trái">←</button><button data-move="U" aria-label="Lên">↑</button><button data-move="D" aria-label="Xuống">↓</button><button data-move="R" aria-label="Phải">→</button><button id="reset">Chơi lại</button></div></section>
+<aside class="panel"><h2>Nhật ký thám hiểm</h2><p class="muted">Dùng phím mũi tên, WASD hoặc nút trên màn hình. Đến ô chìa khóa rồi vào ô cổng.</p><p id="status" role="status"></p><hr><p id="stats"></p><p class="muted">Chuỗi nước đi</p><p id="route" class="route"></p><button id="copy" disabled>Sao chép lời giải</button><small>Không kết nối ví, không dùng tiền thật. Mã lời giải dùng để thử phần kiểm tra trên Gno sau này.</small></aside></div></main>
+<script>
+const MAP=["#######","#S..#.#","#.#...#","#...#.#","###.#E#","#K....#","#######"];
+const DIR={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
+const fresh=()=>({x:1,y:1,key:false,win:false,route:""});
+function move(s,d){
+ if(s.win||!Object.hasOwn(DIR,d)||s.route.length>=48)return s;
+ const [dx,dy]=DIR[d];const x=s.x+dx,y=s.y+dy,t=MAP[y]?.[x];
+ if(!t||t==="#"||(t==="E"&&!s.key))return s;
+ return {x,y,key:s.key||t==="K",win:t==="E",route:s.route+d};
+}
+if(typeof module!=="undefined")module.exports={fresh,move};
+if(typeof document!=="undefined"){
+ let s=fresh(); const board=document.querySelector("#board");
+ const status=document.querySelector("#status"),route=document.querySelector("#route"),copy=document.querySelector("#copy");
+ function draw(msg){
+  board.replaceChildren();
+  MAP.forEach((row,y)=>[...row].forEach((t,x)=>{
+   const e=document.createElement("div"); e.className="cell";
+   if(t==="#")e.classList.add("wall");
+   if(t==="E"){e.classList.add("goal");e.textContent="🚪";}
+   if(t==="K"&&!s.key){e.classList.add("key");e.textContent="🗝";}
+   if(x===s.x&&y===s.y){e.classList.add("actor");e.textContent="🧙";}
+   board.append(e);
+  }));
+  status.textContent=msg||(s.win?"Đã thoát hầm! Bạn có thể sao chép lời giải.":s.key?"Đã lấy chìa. Hãy tìm cổng!":"Tìm chìa khóa để mở cổng.");
+  document.querySelector("#stats").textContent=s.route.length+" bước · "+(s.key?"Có chìa khóa":"Chưa có chìa khóa");
+  route.textContent=s.route||"Chưa có";copy.disabled=!s.win;
+ }
+ function step(d){const before=s;s=move(s,d);draw(!s.win&&s.route.length>=48?"Hết lượt. Bấm Chơi lại.":before===s&&!s.win?"Lối này bị chặn hoặc cổng chưa mở.":"");}
+ document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>step(b.dataset.move)));
+ document.querySelector("#reset").addEventListener("click",()=>{s=fresh();draw();});
+ copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(s.route);status.textContent="Đã sao chép.";}catch{status.textContent="Hãy chọn và sao chép chuỗi nước đi ở bên dưới.";}});
+ const keys={ArrowUp:"U",ArrowDown:"D",ArrowLeft:"L",ArrowRight:"R",w:"U",s:"D",a:"L",d:"R"};
+ document.addEventListener("keydown",e=>{const d=keys[e.key]||keys[e.key.toLowerCase()];if(d&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();step(d);}});
+ draw();
+}
+</script></html>
